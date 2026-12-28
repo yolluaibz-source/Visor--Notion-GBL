@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Visor 3D · Project Kaiju</title>
+<script type="module" src="model-viewer.min.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b1e24;color:#eef0f3;font:14px/1.4 system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+model-viewer{flex:1;width:100%;min-height:0;background:radial-gradient(circle at 50% 45%,#3a404b,#1b1e24 75%);--progress-bar-color:#7fb4ff}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:8px}
+nav:empty{display:none}
+button{border:1px solid #4a515e;background:#282d36;color:inherit;font:inherit;padding:6px 12px;border-radius:6px;cursor:pointer}
+button:hover{background:#353b47}
+button[aria-pressed=true]{background:#dbe8ff;color:#14203a;border-color:#dbe8ff}
+button:focus-visible{outline:2px solid #7fb4ff;outline-offset:2px}
+#aviso{margin:auto;padding:24px;text-align:center;max-width:44ch}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav id="modelos" aria-label="Modelos"></nav>
+<model-viewer id="v" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.1" interaction-prompt="none" alt="Modelo 3D"></model-viewer>
+<p id="aviso" role="status" hidden></p>
+<nav id="acciones" aria-label="Animaciones y vista"></nav>
+<script>
+// Uso: index.html?m=nombre            -> modelos/nombre.glb
+//      index.html?m=nombre1,nombre2   -> un boton por modelo
+const v=document.getElementById('v'),navM=document.getElementById('modelos'),navA=document.getElementById('acciones'),aviso=document.getElementById('aviso');
+const lista=(new URLSearchParams(location.search).get('m')||'').split(',').filter(n=>/^[\w-]+$/.test(n));
+const bonito=s=>s.replace(/_/g,' ');
+function boton(nav,texto,accion,activo){
+  const b=document.createElement('button');b.type='button';b.textContent=texto;
+  b.setAttribute('aria-pressed',!!activo);b.onclick=()=>accion(b);nav.append(b);return b;
+}
+function marcar(b,grupo){grupo.forEach(x=>x.setAttribute('aria-pressed',x===b))}
+function decir(t){v.hidden=true;navA.replaceChildren();aviso.textContent=t;aviso.hidden=false}
+function cargar(n){
+  aviso.hidden=true;v.hidden=false;navA.replaceChildren();
+  v.removeAttribute('animation-name');v.alt='Modelo 3D: '+bonito(n);v.dataset.n=n;
+  v.src='modelos/'+n+'.glb';
+}
+v.addEventListener('load',()=>{
+  navA.replaceChildren();
+  const anims=v.availableAnimations,bs=[];
+  anims.forEach((a,i)=>bs.push(boton(navA,bonito(a),b=>{v.animationName=a;v.play();marcar(b,bs)},i===0)));
+  if(anims.length){v.animationName=anims[0];v.play()}
+  boton(navA,'Girar',b=>{v.autoRotate=!v.autoRotate;b.setAttribute('aria-pressed',v.autoRotate)},v.autoRotate);
+  boton(navA,'Centrar',()=>{v.cameraOrbit='auto auto auto';v.cameraTarget='auto auto auto';v.fieldOfView='auto';v.resetTurntableRotation();v.jumpCameraToGoal()}).removeAttribute('aria-pressed');
+});
+v.addEventListener('error',e=>{if(e.detail&&e.detail.type==='loadfailure')decir('No se pudo cargar modelos/'+v.dataset.n+'.glb. Revisa que el archivo exista y que el nombre coincida, incluidas mayúsculas y minúsculas.')});
+if(!lista.length)decir('Falta indicar el modelo. Agrega ?m=nombre al final del enlace.');
+else{
+  if(lista.length>1){const bs=[];lista.forEach((n,i)=>bs.push(boton(navM,bonito(n),b=>{marcar(b,bs);cargar(n)},i===0)))}
+  cargar(lista[0]);
+}
+</script>
+</body>
+</html>
