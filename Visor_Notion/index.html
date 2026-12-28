@@ -13,17 +13,17 @@ body{display:flex;flex-direction:column}
 model-viewer{flex:1;width:100%;min-height:0;background:radial-gradient(circle at 50% 45%,#3a404b,#1b1e24 75%);--progress-bar-color:#7fb4ff}
 nav{display:flex;gap:6px;flex-wrap:wrap;padding:8px}
 nav:empty{display:none}
-button{border:1px solid #4a515e;background:#282d36;color:inherit;font:inherit;padding:6px 12px;border-radius:6px;cursor:pointer}
+button,select{border:1px solid #4a515e;background:#282d36;color:inherit;font:inherit;padding:6px 12px;border-radius:6px;cursor:pointer}
 button:hover{background:#353b47}
 button[aria-pressed=true]{background:#dbe8ff;color:#14203a;border-color:#dbe8ff}
-button:focus-visible{outline:2px solid #7fb4ff;outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:2px solid #7fb4ff;outline-offset:2px}
 #aviso{margin:auto;padding:24px;text-align:center;max-width:44ch}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <nav id="modelos" aria-label="Modelos"></nav>
-<model-viewer id="v" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.1" interaction-prompt="none" alt="Modelo 3D"></model-viewer>
+<model-viewer id="v" animation-crossfade-duration="0" max-camera-orbit="auto auto 300%" camera-controls auto-rotate touch-action="pan-y" shadow-intensity="1" exposure="1.1" interaction-prompt="none" alt="Modelo 3D"></model-viewer>
 <p id="aviso" role="status" hidden></p>
 <nav id="acciones" aria-label="Animaciones y vista"></nav>
 <script>
@@ -40,16 +40,24 @@ function marcar(b,grupo){grupo.forEach(x=>x.setAttribute('aria-pressed',x===b))}
 function decir(t){v.hidden=true;navA.replaceChildren();aviso.textContent=t;aviso.hidden=false}
 function cargar(n){
   aviso.hidden=true;v.hidden=false;navA.replaceChildren();
-  v.removeAttribute('animation-name');v.alt='Modelo 3D: '+bonito(n);v.dataset.n=n;
+  v.removeAttribute('animation-name');v.alt='Modelo 3D: '+bonito(n);v.dataset.n=n;v.cameraOrbit='auto auto auto';
   v.src='modelos/'+n+'.glb';
 }
 v.addEventListener('load',()=>{
   navA.replaceChildren();
-  const anims=v.availableAnimations,bs=[];
-  anims.forEach((a,i)=>bs.push(boton(navA,bonito(a),b=>{v.animationName=a;v.play();marcar(b,bs)},i===0)));
+  const orden=['Reposo','Caminar','Correr','Golpe','Defensa','Parry','Dash'],pos=a=>{const i=orden.findIndex(k=>a.startsWith(k));return i<0?99:i};
+  const anims=[...v.availableAnimations].sort((a,b)=>pos(a)-pos(b)||a.localeCompare(b,'es')),bs=[];
+  if(anims.length>5){
+    const l=document.createElement('label');l.textContent='Animación ';
+    const s=document.createElement('select');anims.forEach(a=>s.add(new Option(bonito(a),a)));
+    s.onchange=()=>{v.animationName=s.value;v.currentTime=0;v.play()};l.append(s);navA.append(l);
+    boton(navA,'Pausa',b=>{v.paused?v.play():v.pause();b.setAttribute('aria-pressed',v.paused)});
+  }else anims.forEach((a,i)=>bs.push(boton(navA,bonito(a),b=>{v.animationName=a;v.play();marcar(b,bs)},i===0)));
+  // conserva el orden util: Reposo primero
   if(anims.length){v.animationName=anims[0];v.play()}
+  const orbita=anims.length?'0deg 80deg 175%':'auto auto auto';v.cameraOrbit=orbita;v.jumpCameraToGoal();
   boton(navA,'Girar',b=>{v.autoRotate=!v.autoRotate;b.setAttribute('aria-pressed',v.autoRotate)},v.autoRotate);
-  boton(navA,'Centrar',()=>{v.cameraOrbit='auto auto auto';v.cameraTarget='auto auto auto';v.fieldOfView='auto';v.resetTurntableRotation();v.jumpCameraToGoal()}).removeAttribute('aria-pressed');
+  boton(navA,'Centrar',()=>{v.cameraOrbit=orbita;v.cameraTarget='auto auto auto';v.fieldOfView='auto';v.resetTurntableRotation();v.jumpCameraToGoal()}).removeAttribute('aria-pressed');
 });
 v.addEventListener('error',e=>{if(e.detail&&e.detail.type==='loadfailure')decir('No se pudo cargar modelos/'+v.dataset.n+'.glb. Revisa que el archivo exista y que el nombre coincida, incluidas mayúsculas y minúsculas.')});
 if(!lista.length)decir('Falta indicar el modelo. Agrega ?m=nombre al final del enlace.');
